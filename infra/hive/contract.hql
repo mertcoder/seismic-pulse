@@ -120,15 +120,18 @@ CREATE EXTERNAL TABLE IF NOT EXISTS evaluation_bounded (
 PARTITIONED BY (model_name STRING, model_version STRING, dt STRING)
 STORED AS PARQUET LOCATION '/seismic/bounded/evaluation_avro/';
 
--- training_sets / model_registry: Python eğitim işleri yazar (py/ml_platform.py), HDFS'e konur
+-- training_sets / model_registry: Python eğitim koşuları yazar (py/ml_platform.py), HDFS'e scripts/publish_ml.sh koyar.
+-- run_id = eğitim koşusu (experiment_runs'ta run_kind = train), source_run_id = özellikleri üreten bounded koşu.
 CREATE EXTERNAL TABLE IF NOT EXISTS training_sets (
-  entity_id STRING, event_ms BIGINT, features MAP<STRING,DOUBLE>, label DOUBLE, split STRING, source_run_id STRING)
+  run_id STRING, entity_id STRING, event_ms BIGINT, features MAP<STRING,DOUBLE>, label DOUBLE, split STRING,
+  source_run_id STRING)
 PARTITIONED BY (model_name STRING, model_version STRING)
 STORED AS PARQUET LOCATION '/seismic/bounded/training_sets/';
 
 CREATE EXTERNAL TABLE IF NOT EXISTS model_registry (
-  model_name STRING, model_version STRING, type STRING, feature_version STRING, features STRING, coefficients STRING,
-  model_sha256 STRING, training_run_id STRING, training_rows BIGINT, metrics STRING, code_commit STRING, created_at STRING)
+  run_id STRING, model_name STRING, model_version STRING, type STRING, feature_version STRING, features STRING,
+  coefficients STRING, model_sha256 STRING, source_run_id STRING, training_rows BIGINT, metrics STRING, code_commit STRING,
+  created_at STRING)
 STORED AS PARQUET LOCATION '/seismic/bounded/model_registry/';
 
 -- UC4: PRELIMINARY başına ilk 3 istasyonun P özellikleri (COMPLETE | INCOMPLETE | INVALID)

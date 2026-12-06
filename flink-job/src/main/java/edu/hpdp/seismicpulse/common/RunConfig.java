@@ -27,6 +27,8 @@ import java.util.stream.Collectors;
  * --model-versions forecast_m3_7d=v1   skorlanacak modeller (jar'daki models/&lt;ad&gt;/&lt;sürüm&gt;.json)
  * --out hdfs://namenode:8020/seismic   tablolar OUT/&lt;live|bounded&gt;/&lt;tablo&gt;/ altına (kursun DDL düzeni)
  * --checkpoint-ms 60000      --idle-ms 0 (kapalı)
+ * --topics true|false        türetilmiş topic'ler seis.triggers / seis.candidates / seis.predictions (varsayılan: live'da
+ *                            açık, bounded'da kapalı; bkz. TopicSink)
  * --resume                   checkpoint'ten devam (infra/flink-run.sh -s &lt;chk&gt; ...): run_id aynı kalır
  * Provenance (infra/run-job.sh doldurur): --code-commit SHA  --replay-speed 60  --replay-offset-ms N
  *                            --assets-version course-assets-v1  --model-versions ...
@@ -43,6 +45,8 @@ public final class RunConfig implements Serializable {
     public final Map<String, String> raw;
     /** Checkpoint/savepoint'ten devam (flink run -s): run_id zaten var, experiment_runs satırına dokunulmaz. */
     public final boolean resume;
+    /** Türetilmiş Kafka topic'lerine yaz ({@link TopicSink}). */
+    public final boolean topics;
 
     private RunConfig(Map<String, String> a) {
         raw = Collections.unmodifiableMap(new HashMap<>(a));
@@ -75,6 +79,7 @@ public final class RunConfig implements Serializable {
         featureVersion = null;
         modelVersions = a.getOrDefault("model-versions", "");
         resume = Boolean.parseBoolean(a.getOrDefault("resume", "false"));
+        topics = Boolean.parseBoolean(a.getOrDefault("topics", String.valueOf(LIVE.equals(mode))));
     }
 
     public static RunConfig parse(String[] argv) {

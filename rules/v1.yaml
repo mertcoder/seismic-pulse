@@ -48,11 +48,10 @@ uc3:                      # bölge profilleri ve tahmin
   rate_ratio_floor: 0.01  # rate_ratio_7d = n_7d / max(haftalık ortalama, bu): ortalaması 0,01'in altındaki hücreler (22 hücre)
   event_retention_days: 400 # son sürüm haritasında tutulan olaylar (revizyonlar ≤ 7 gün, hours_since_m3 ≤ 1 yıl)
   live_from: "2019-07-04T00:00:00Z"   # öncesi is_warmup (--uc3-live-from ile değişir: geçmiş koşularında)
-  warmup_from: "2018-07-04T00:00:00Z" # live koşunun katalogdan okumaya başladığı an (durum kurma, is_warmup).
-                          # SPEC'TEN SAPMA: spec 2019-06-04 diyor. 30 günlük durumla hours_since_m3 (üst sınır 1 yıl),
-                          # ilk live slotunda M≥3 geçmişi olan 104 hücrenin 27'sinde eğitimden farklıydı (logit farkı
-                          # −1,6'ya kadar). 1 yıl önceden kurmak eğitim/serving özelliklerini aynı yapar; live metrikleri
-                          # yine 2019-07-04'ten (live_from). Raporda açıklanır.
+  warmup_from: "2019-06-04T00:00:00Z" # live koşunun katalogdan okumaya başladığı an (spec §2.3, herkes için sabit).
+                          # Bilinen etki: 30 günlük durumla hours_since_m3 (üst sınır 1 yıl), ilk live slotunda M≥3 geçmişi
+                          # olan 104 hücrenin 27'sinde eğitimdekinden farklı (logit farkı −1,6'ya kadar). Etkisi
+                          # --catalog-start 2018-07-04 varyantıyla ölçülüp raporlanır; resmi koşular spec'teki pencereyle.
 
 uc4:                      # erken büyüklük
   window_s: 3.0           # P sonrası pencere

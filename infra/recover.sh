@@ -15,4 +15,5 @@ for i in $(seq 1 60); do
   docker exec seismic-hiveserver2-1 beeline -u jdbc:hive2://localhost:10000 -e 'select 1' >/dev/null 2>&1 && break; sleep 5
 done
 "$ROOT/scripts/hive.sh" -f infra/hive/contract.hql >/dev/null
+"$ROOT/infra/topics.sh" >/dev/null
 echo "küme hazır: HDFS boş, Hive sözleşme tabloları kuruldu, Kafka topic'leri korundu"

@@ -10,7 +10,12 @@ Bölme zamana göre (spec §2.3, §9): eğitim 2000–2017 (is_warmup hariç), d
 Model: ham 8 özellik üzerinde lojistik regresyon; standartlaştırma katsayılara katlanır, böylece Java ve Python aynı
 ham özellik vektörünü aynı formülle skorlar (ml_platform.score). Çıktı: models/forecast_m3_7d/<sürüm>.json + rapor.
 
-    python py/uc3_train.py EXPORT_DIR --run-id uc3-features-1 [--version v1] [--report results/.../train_report.json]
+Eğitim kendisi bir koşudur (spec §5 deney 6): --run-id ile experiment_runs satırı (run_kind = train); training_sets
+(eğitim/doğrulama/test satırları, olgun etiketli, is_warmup hariç) ve model_registry bu run_id'yi taşır. Sürüm zaten
+varsa JSON'a dokunulmaz, aynı modelin çıktığı doğrulanır (ml_platform.save_or_verify).
+
+    python py/uc3_train.py EXPORT_DIR --features-run uc3-features-2 --run-id uc3-train-v1-1 --version v1 \
+        [--report results/.../train_report.json]
 """
 import argparse
 import bisect
@@ -19,6 +24,7 @@ import glob
 import json
 import os
 import sys
+import time
 from datetime import datetime, timezone
 
 import numpy as np
@@ -70,6 +76,7 @@ def load(export, run_id):
     import pyarrow as pa
     t = pa.concat_tables(parts)
     t = t.filter(pa.compute.equal(t["run_id"], run_id))
+    t = t.sort_by([("slot_start", "ascending"), ("region_cell", "ascending")])  # dosya sırasından bağımsız
     slot = t["slot_start"].cast("int64").to_numpy()
     return {"cell": t["region_cell"].to_pylist(), "slot": slot, "warmup": t["is_warmup"].to_numpy(zero_copy_only=False),
             "X": np.column_stack([t[f].to_numpy().astype(float) for f in FEATURES])}
@@ -93,14 +100,20 @@ def main():
     here = os.path.dirname(os.path.abspath(__file__))
     ap = argparse.ArgumentParser()
     ap.add_argument("export")
-    ap.add_argument("--run-id", required=True)
+    ap.add_argument("--features-run", required=True, help="region_profiles_pq'yu üreten bounded koşu")
+    ap.add_argument("--run-id", required=True, help="bu eğitim koşusunun run_id'si (benzersiz)")
     ap.add_argument("--assets", default=os.path.join(here, "..", "course-assets-v1", "course-assets-v1", "data"))
     ap.add_argument("--version", required=True, help="yeni model sürümü (var olanın üzerine yazılmaz)")
     ap.add_argument("--c", type=float, default=1.0, help="L2 düzenlileştirme (sklearn C)")
     ap.add_argument("--report")
+    ap.add_argument("--verify-tol", type=float, default=1e-6,
+                    help="sürüm varsa katsayılar en fazla bu kadar farklı olabilir (lbfgs, satır sırası)")
     a = ap.parse_args()
+    out_root = os.path.join(here, "..", "export", "ml")
+    ml_platform.ensure_new_run(a.run_id, out_root, a.export)
+    t_start = int(time.time() * 1000)
 
-    d = load(a.export, a.run_id)
+    d = load(a.export, a.features_run)
     origins = m3_origins(a.assets)
     y = np.array([label(origins.get(c), t) for c, t in zip(d["cell"], d["slot"])], dtype=float)
     mature = d["slot"] + 14 * DAY <= FEED_END
@@ -126,17 +139,30 @@ def main():
         assert abs(ml_platform.score(model, dict(zip(FEATURES, X[i]))) - p[i]) < 1e-9
     assert np.allclose(p[tr], clf.predict_proba((X[tr] - mu) / sd)[:, 1], atol=1e-9)
 
-    report = {"run_id": a.run_id, "model": f"forecast_m3_7d/{a.version}", "rows": int(len(y)), "C": a.c,
+    report = {"run_id": a.run_id, "features_run": a.features_run, "model": f"forecast_m3_7d/{a.version}",
+              "rows": int(len(y)), "C": a.c,
               "label_rule": "M>=3, origin in (t, t+7d], final catalog (= decision at t+14d)", "splits": {}}
     for k, m in sel.items():
         b, bb = brier(p[m], y[m]), brier(base[m], y[m])
         report["splits"][k] = {"n": int(m.sum()), "positive_rate": float(y[m].mean()), "brier": b,
                                "brier_base_rate": bb, "brier_skill": 1 - b / bb if bb else None,
                                "calibration": calibration(p[m], y[m]) if k == "test_2019" else None}
-    path = ml_platform.save(model, {"training": {"run_id": a.run_id, "train": "2000-2017", "validate": "2018",
-                                                 "test": "2019", "C": a.c,
-                                                 "trained_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}})
+    path, diff = ml_platform.save_or_verify(model, {"training": {"run_id": a.run_id, "features_run": a.features_run,
+                                                                 "train": "2000-2017", "validate": "2018", "test": "2019",
+                                                                 "C": a.c}}, tol=a.verify_tol)
     report["model_path"] = os.path.relpath(path, os.path.join(here, ".."))
+    report["model_file"] = "verified_existing" if diff is not None else "new"
+    report["max_coefficient_diff"] = diff
+    # training_sets: bölmelerdeki (olgun, is_warmup hariç) satırlar; entity_id = hücre, event_ms = slot başı
+    use = sel["train"] | sel["val_2018"] | sel["test_2019"]
+    split = np.where(sel["train"], "train", np.where(sel["val_2018"], "val_2018", "test_2019"))[use]
+    ml_platform.write_training_columns("forecast_m3_7d", a.version, a.run_id, list(np.array(d["cell"], dtype=object)[use]),
+                                       d["slot"][use], FEATURES, X[use], y[use], list(split), a.features_run, out_root)
+    metrics = {k: {x: v[x] for x in ("n", "positive_rate", "brier", "brier_base_rate", "brier_skill")}
+               for k, v in report["splits"].items()}
+    ml_platform.register(path, a.run_id, a.features_run, int(use.sum()), metrics, out_root)
+    ml_platform.write_run(out_root, a.export, a.run_id, "3", a.features_run, path, t_start, int(time.time() * 1000),
+                          sys.argv[1:])
     text = json.dumps(report, indent=1)
     if a.report:
         os.makedirs(os.path.dirname(a.report), exist_ok=True)
