@@ -1,0 +1,98 @@
+{
+ "run_id": "uc3-train-v1-1",
+ "features_run": "uc3-features-2",
+ "model": "forecast_m3_7d/v1",
+ "rows": 4098640,
+ "C": 1.0,
+ "label_rule": "M>=3, origin in (t, t+7d], final catalog (= decision at t+14d)",
+ "splits": {
+  "train": {
+   "n": 3477040,
+   "positive_rate": 0.01564692957227987,
+   "brier": 0.014102872850942196,
+   "brier_base_rate": 0.016769006227993863,
+   "brier_skill": 0.15899173396458488,
+   "calibration": null
+  },
+  "val_2018": {
+   "n": 204400,
+   "positive_rate": 0.011570450097847358,
+   "brier": 0.011257606191737485,
+   "brier_base_rate": 0.015793994582467368,
+   "brier_skill": 0.28722235955213304,
+   "calibration": null
+  },
+  "test_2019": {
+   "n": 204400,
+   "positive_rate": 0.020376712328767123,
+   "brier": 0.016561744505802917,
+   "brier_base_rate": 0.023038360092207263,
+   "brier_skill": 0.2811231164233371,
+   "calibration": [
+    {
+     "bin": "0.0-0.1",
+     "n": 199231,
+     "mean_forecast": 0.011129713119516813,
+     "observed": 0.0132810656976073
+    },
+    {
+     "bin": "0.1-0.2",
+     "n": 3650,
+     "mean_forecast": 0.1419263196245659,
+     "observed": 0.176986301369863
+    },
+    {
+     "bin": "0.2-0.3",
+     "n": 733,
+     "mean_forecast": 0.23996654156359132,
+     "observed": 0.39017735334242837
+    },
+    {
+     "bin": "0.3-0.4",
+     "n": 172,
+     "mean_forecast": 0.3448499052309911,
+     "observed": 0.5930232558139535
+    },
+    {
+     "bin": "0.4-0.5",
+     "n": 79,
+     "mean_forecast": 0.44089634603292677,
+     "observed": 0.5316455696202531
+    },
+    {
+     "bin": "0.5-0.6",
+     "n": 48,
+     "mean_forecast": 0.550176287642231,
+     "observed": 0.5208333333333334
+    },
+    {
+     "bin": "0.6-0.7",
+     "n": 32,
+     "mean_forecast": 0.6449917053314954,
+     "observed": 0.53125
+    },
+    {
+     "bin": "0.7-0.8",
+     "n": 31,
+     "mean_forecast": 0.7432684937657746,
+     "observed": 0.7096774193548387
+    },
+    {
+     "bin": "0.8-0.9",
+     "n": 41,
+     "mean_forecast": 0.8519072886991875,
+     "observed": 0.8292682926829268
+    },
+    {
+     "bin": "0.9-1.0",
+     "n": 383,
+     "mean_forecast": 0.9912758690033782,
+     "observed": 0.9007832898172323
+    }
+   ]
+  }
+ },
+ "model_path": "models/forecast_m3_7d/v1.json",
+ "model_file": "verified_existing",
+ "max_coefficient_diff": 5.625847010470864e-13
+}
