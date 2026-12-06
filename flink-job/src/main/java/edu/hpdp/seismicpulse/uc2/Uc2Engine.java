@@ -36,6 +36,12 @@ import java.util.TreeSet;
  * aynı rütbedeki satırlar arasında zamana bakmadığı için birden çok REVISED satırı yanlış son durumu seçtirebilir.
  * İlk trigger'dan 24 h sonra hiç eşleşmemişse UNMATCHED; sonra gelen katalog olayı → MATCHED.
  *
+ * İki operatöre bölünür ({@link Role}): ASSOCIATE yalnız trigger'larla (TRIG, CLOSE) adayları kurar ve PRELIMINARY,
+ * CONFIRMED, DISCARDED, PENDING_VALIDATION satırlarını yazar; kapanan ≥ 4 istasyonlu adayı {@link Out#closed} ile
+ * MATCH'e verir. MATCH katalog yayınlarını ve kapanmış adayları aynı ajanda kuralıyla eşleştirir. Böylece PRELIMINARY
+ * (ve UC4 alarmı) yalnız dalga formu watermark'ına bağlıdır; katalog topic'i spec'teki gibi adımlı basıldığında
+ * (dakikada bir heartbeat) katalogun watermark'ını beklemez. BOTH (tek motor) testlerde bölünmüş hâlle karşılaştırılır.
+ *
  * Ajanda watermark'ın {@code agenda_slack_s} gerisine kadar işlenir: jitter &gt; L iken UC1, kendi istasyonuna göre
  * zamanında sayılan gecikmiş bir chunk'ın trigger'ını watermark'tan sonra yayabilir; pay bu trigger'ları sıraya sokar.
  * Yine de geç kalan girdiler {@link #lateItems}'ta sayılır (operatör metriği; beklenen 0).
@@ -43,12 +49,24 @@ import java.util.TreeSet;
 public class Uc2Engine implements Serializable {
     public static final int PUB = 0, TRIG = 1, CLOSE = 2, UNMATCHED_CHECK = 3, EMIT_REVISION = 4;
 
+    public enum Role { BOTH, ASSOCIATE, MATCH }
+
+    public Role role = Role.BOTH;
+
+    public Uc2Engine() {}
+
+    public Uc2Engine(Role role) {
+        this.role = role;
+    }
+
     public static class Item implements Serializable {
         public long time;
         public int kind;
         public String id;
         public TriggerEvent trigger;
         public CatalogMsg pub;
+        /** MATCH rolünde CLOSE: ASSOCIATE'ten gelen kapanmış aday. */
+        public Candidate cand;
 
         public Item() {}
 
@@ -96,6 +114,9 @@ public class Uc2Engine implements Serializable {
 
         /** UC4 etiketi: adayın görünür eşi (son MATCHED/REVISED satırı) ya da onun büyüklüğü değişti. */
         default void label(Candidate c, Event e, int version, long eventMs) {}
+
+        /** ASSOCIATE: aday ≥ 4 istasyonla kapandı (PENDING_VALIDATION); MATCH'e {@link #addClosed} ile girer. */
+        default void closed(Candidate c, long closeMs) {}
     }
 
     public TreeMap<Long, ArrayList<Item>> agenda = new TreeMap<>();
@@ -111,6 +132,7 @@ public class Uc2Engine implements Serializable {
     // ------------------------------------------------------------------ girdiler
 
     public void addTrigger(TriggerEvent t) {
+        if (role == Role.MATCH) throw new IllegalStateException("MATCH rolü trigger almaz");
         if (!t.isOn()) return;
         Item i = Item.of(t.timeMs, TRIG, t.seedId + "|" + t.triggerId);
         i.trigger = t;
@@ -118,9 +140,18 @@ public class Uc2Engine implements Serializable {
     }
 
     public void addPublication(CatalogMsg p) {
+        if (role == Role.ASSOCIATE) throw new IllegalStateException("ASSOCIATE rolü katalog almaz");
         if (!p.isPublication()) return;
         Item i = Item.of(p.timeMs, PUB, p.eventId + "|" + String.format("%09d", p.version));
         i.pub = p;
+        add(i);
+    }
+
+    /** MATCH: ASSOCIATE'in kapattığı aday, kapanış zamanında ajandaya girer (tek motordaki CLOSE ile aynı yer). */
+    public void addClosed(Candidate c, long closeMs) {
+        if (role != Role.MATCH) throw new IllegalStateException("addClosed yalnız MATCH rolünde");
+        Item i = Item.of(closeMs, CLOSE, c.id);
+        i.cand = c;
         add(i);
     }
 
@@ -145,7 +176,10 @@ public class Uc2Engine implements Serializable {
                 switch (i.kind) {
                     case PUB -> publication(i.pub, stations, p, out);
                     case TRIG -> trigger(i.trigger, stations, p, out);
-                    case CLOSE -> close(i.id, i.time, stations, p, out);
+                    case CLOSE -> {
+                        if (role == Role.MATCH) matchClosed(i.cand, i.time, stations, p, out);
+                        else close(i.id, i.time, stations, p, out);
+                    }
                     case UNMATCHED_CHECK -> unmatchedCheck(i.id, i.time, out);
                     case EMIT_REVISION -> emitRevision(i.id, i.time, out);
                     default -> throw new IllegalStateException();
@@ -194,12 +228,28 @@ public class Uc2Engine implements Serializable {
         if (c.stations.size() >= p.confirmedAt()) {
             c.eligible = true;
             emit(c, "PENDING_VALIDATION", now, null, out);
+            if (role == Role.ASSOCIATE) {
+                out.closed(c, now);
+                forget(c); // association için artık gerekmez; eşleştirme MATCH'te
+                return;
+            }
             add(Item.of(c.firstMs + p.unmatchedAfterMs(), UNMATCHED_CHECK, c.id));
             rematch(List.of(c.firstMs), now, stations, p, out);
         } else {
             if (c.stations.size() >= p.preliminaryAt()) emit(c, "DISCARDED", now, null, out);
             forget(c);
         }
+    }
+
+    /** MATCH: tek motordaki close()'un eşleştirme yarısı (aday PENDING_VALIDATION satırını ASSOCIATE yazdı). */
+    void matchClosed(Candidate c, long now, Stations stations, Uc2Params p, Out out) {
+        c.closed = true;
+        c.eligible = true;
+        c.state = "PENDING_VALIDATION";
+        candidates.put(c.id, c);
+        candidatesByTime.computeIfAbsent(c.firstMs, k -> new TreeSet<>()).add(c.id);
+        add(Item.of(c.firstMs + p.unmatchedAfterMs(), UNMATCHED_CHECK, c.id));
+        rematch(List.of(c.firstMs), now, stations, p, out);
     }
 
     void unmatchedCheck(String id, long now, Out out) {

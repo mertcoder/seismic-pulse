@@ -11,6 +11,8 @@ import edu.hpdp.seismicpulse.uc1.TriggerEvent;
 import edu.hpdp.seismicpulse.uc1.Uc1Operator;
 import edu.hpdp.seismicpulse.uc1.Uc1Params;
 import edu.hpdp.seismicpulse.uc2.CatalogMsg;
+import edu.hpdp.seismicpulse.uc2.PreliminaryEvent;
+import edu.hpdp.seismicpulse.uc2.Uc2Associator;
 import edu.hpdp.seismicpulse.uc2.Uc2Operator;
 import edu.hpdp.seismicpulse.uc2.Uc2Params;
 import edu.hpdp.seismicpulse.ml.DelayedLabelJoin;
@@ -55,7 +57,7 @@ public final class Pipeline {
         if (cfg.ucs.contains(1)) {
             SingleOutputStreamOperator<TriggerEvent> triggers = uc1(chunks, cfg, rules);
             if (cfg.ucs.contains(2)) {
-                SingleOutputStreamOperator<GenericRecord> candidates = uc2(triggers, catalog, cfg, rules);
+                Uc2Streams candidates = uc2(triggers, catalog, cfg, rules);
                 if (cfg.ucs.contains(4)) uc4(triggers, candidates, cfg, rules);
             }
         } else if (chunks != null) {
@@ -89,34 +91,46 @@ public final class Pipeline {
         return triggers;
     }
 
-    /** UC2: adaylar + katalog eşleştirme, tek anahtarlı operatör (düşük hacim; event-time ajandası). */
-    public static SingleOutputStreamOperator<GenericRecord> uc2(DataStream<TriggerEvent> triggers, DataStream<CatalogMsg> catalog,
-                                                RunConfig cfg, Rules rules) {
-        SingleOutputStreamOperator<GenericRecord> rows = triggers.filter(TriggerEvent::isOn).name("trigger-on")
+    /** UC2 çıkışları: candidates_avro satırları, UC4'e PRELIMINARY'ler ve büyüklük etiketleri. */
+    public record Uc2Streams(DataStream<GenericRecord> rows, DataStream<PreliminaryEvent> preliminary,
+                             DataStream<LabelEvent> labels) {}
+
+    /**
+     * UC2, iki tek anahtarlı operatör (düşük hacim; event-time ajandası): association yalnız trigger'larla (watermark
+     * dalga formundan; PRELIMINARY katalogu beklemez), eşleştirme kapanan adaylar + katalogla. Satırlar birleşip tek
+     * candidates_avro'ya yazılır.
+     */
+    public static Uc2Streams uc2(DataStream<TriggerEvent> triggers, DataStream<CatalogMsg> catalog, RunConfig cfg, Rules rules) {
+        Uc2Params params = Uc2Params.of(rules);
+        SingleOutputStreamOperator<GenericRecord> assoc = triggers.filter(TriggerEvent::isOn).name("trigger-on")
                 .keyBy(t -> 0)
-                .connect(catalog.filter(CatalogMsg::isPublication).name("publications").setParallelism(1).keyBy(m -> 0))
-                .process(new Uc2Operator(Uc2Params.of(rules), cfg.runId))
+                .process(new Uc2Associator(params, cfg.runId))
                 .returns(Contract.typeInfo(Contract.CANDIDATES))
-                .name("uc2-candidates").uid("uc2-candidates").setParallelism(1).setMaxParallelism(1);
+                .name("uc2-association").uid("uc2-association").setParallelism(1).setMaxParallelism(1);
+        SingleOutputStreamOperator<GenericRecord> match = assoc.getSideOutput(Uc2Associator.CLOSED).keyBy(c -> 0)
+                .connect(catalog.filter(CatalogMsg::isPublication).name("publications").setParallelism(1).keyBy(m -> 0))
+                .process(new Uc2Operator(params, cfg.runId))
+                .returns(Contract.typeInfo(Contract.CANDIDATES))
+                .name("uc2-matching").uid("uc2-matching").setParallelism(1).setMaxParallelism(1);
+        DataStream<GenericRecord> rows = assoc.union(match);
         ContractSink.write(rows, cfg, Contract.CANDIDATES, "rule_version=" + rules.version, "first_trigger_event_ms");
         TopicSink.write(rows, cfg, TopicSink.CANDIDATES, "candidate_id", java.util.Map.of("rule_version", rules.version));
-        return rows;
+        return new Uc2Streams(rows, assoc.getSideOutput(Uc2Associator.PRELIMINARY), match.getSideOutput(Uc2Operator.LABELS));
     }
 
     /**
      * UC4: UC1'in P özellikleri + UC2'nin PRELIMINARY'leri → uc4_features_avro; model verildiyse eew_magnitude
      * tahminleri ve UC2'nin katalog eşleşmesinden gelen büyüklük etiketleriyle ortak gecikmeli join.
      */
-    public static void uc4(SingleOutputStreamOperator<TriggerEvent> uc1, SingleOutputStreamOperator<GenericRecord> uc2,
-                           RunConfig cfg, Rules rules) {
+    public static void uc4(SingleOutputStreamOperator<TriggerEvent> uc1, Uc2Streams uc2, RunConfig cfg, Rules rules) {
         String mv = Model.versionFor(cfg.modelVersions, Uc4Operator.MODEL_NAME);
         SingleOutputStreamOperator<GenericRecord> f = uc1.getSideOutput(Uc1Operator.PWAVE).keyBy(x -> 0)
-                .connect(uc2.getSideOutput(Uc2Operator.PRELIMINARY).keyBy(x -> 0))
+                .connect(uc2.preliminary().keyBy(x -> 0))
                 .process(new Uc4Operator(Uc4Params.of(rules), cfg.runId, mv))
                 .returns(Contract.typeInfo(Contract.UC4_FEATURES))
                 .name("uc4-magnitude").uid("uc4-magnitude").setParallelism(1).setMaxParallelism(1);
         ContractSink.write(f, cfg, Contract.UC4_FEATURES, "rule_version=" + rules.version, "event_ms");
-        ml(f.getSideOutput(Uc4Operator.PREDICTIONS), uc2.getSideOutput(Uc2Operator.LABELS), Uc4Operator.MODEL_NAME, mv, cfg, rules);
+        ml(f.getSideOutput(Uc4Operator.PREDICTIONS), uc2.labels(), Uc4Operator.MODEL_NAME, mv, cfg, rules);
     }
 
     /** UC3: bölge profilleri, tahmin, etiket, değerlendirme (yalnız katalog; tek anahtar, sıra = topic sırası). */
