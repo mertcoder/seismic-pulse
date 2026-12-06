@@ -15,17 +15,17 @@ REPLAY_LOG=${REPLAY_LOG:-$ROOT/replay_log.jsonl}
 extra=()
 if [[ -f "$REPLAY_LOG" && " $* " != *" --replay-speed "* ]]; then
   # Koşunun okuduğu kaynağı basan producer'ın son satırı: --chunks-topic (varsayılan seis.waveform.chunks);
-  # UC1'siz koşularda (--uc 3) katalog producer'ı. Eğitim producer'ı hızsız basar: speed max, offset yok.
+  # UC1'siz koşularda (--uc 3) --catalog-topic. Eğitim producer'ı hızsız basar: speed max, offset yok.
   read -r SPEED OFFSET < <(python3 - "$REPLAY_LOG" "$@" <<'PY'
 import json, sys
 args = sys.argv[2:]
 opt = lambda k, d: args[args.index(k) + 1] if k in args and args.index(k) + 1 < len(args) else d
-topic, ucs = opt("--chunks-topic", "seis.waveform.chunks"), opt("--uc", "")
-want = "catalog" if ucs and "1" not in ucs.split(",") else topic
-def src(r):
-    if r.get("producer") == "waveform": return "seis.waveform.chunks"
-    if r.get("producer") == "catalog": return "catalog"
-    return r.get("topic")
+ucs = opt("--uc", "")
+want = (opt("--catalog-topic", "seis.catalog.feed") if ucs and "1" not in ucs.split(",")
+        else opt("--chunks-topic", "seis.waveform.chunks"))
+def src(r):  # py/produce.py ve training_producer satırlarında "topic" var; kursun producer'ları sabit topic'e basar
+    if r.get("topic"): return r["topic"]
+    return {"waveform": "seis.waveform.chunks", "catalog": "seis.catalog.feed"}.get(r.get("producer"))
 rows = [json.loads(l) for l in open(sys.argv[1]) if l.strip()]
 w = [r for r in rows if src(r) == want and not r.get("done")]
 if not w: print("", "")
