@@ -1,0 +1,61 @@
+{
+  "type" : "record",
+  "name" : "uc4_features_avro_parquet",
+  "namespace" : "edu.hpdp.seismicpulse",
+  "doc" : "Bounded Parquet ikizi",
+  "fields" : [ {
+    "name" : "run_id",
+    "type" : "string"
+  }, {
+    "name" : "candidate_id",
+    "type" : "string"
+  }, {
+    "name" : "event_ms",
+    "type" : "long"
+  }, {
+    "name" : "status",
+    "type" : "string"
+  }, {
+    "name" : "seeds",
+    "type" : {
+      "type" : "array",
+      "items" : "string"
+    }
+  }, {
+    "name" : "trigger_ms",
+    "type" : {
+      "type" : "array",
+      "items" : "long"
+    }
+  }, {
+    "name" : "pd",
+    "type" : {
+      "type" : "array",
+      "items" : "double"
+    }
+  }, {
+    "name" : "tauc",
+    "type" : {
+      "type" : "array",
+      "items" : "double"
+    }
+  }, {
+    "name" : "mean_log_pd",
+    "type" : [ "null", "double" ],
+    "default" : null
+  }, {
+    "name" : "mean_tauc",
+    "type" : [ "null", "double" ],
+    "default" : null
+  }, {
+    "name" : "mean_log_dist",
+    "type" : [ "null", "double" ],
+    "default" : null
+  }, {
+    "name" : "event_ts",
+    "type" : {
+      "type" : "long",
+      "logicalType" : "timestamp-millis"
+    }
+  } ]
+}

@@ -1,0 +1,49 @@
+{
+  "type" : "record",
+  "name" : "candidates_avro_parquet",
+  "namespace" : "edu.hpdp.seismic",
+  "doc" : "Bounded Parquet ikizi",
+  "fields" : [ {
+    "name" : "run_id",
+    "type" : "string"
+  }, {
+    "name" : "candidate_id",
+    "type" : "string"
+  }, {
+    "name" : "state",
+    "type" : "string"
+  }, {
+    "name" : "first_trigger_event_ms",
+    "type" : "long"
+  }, {
+    "name" : "stations",
+    "type" : {
+      "type" : "array",
+      "items" : "string"
+    }
+  }, {
+    "name" : "catalog_event_id",
+    "type" : [ "null", "string" ],
+    "default" : null
+  }, {
+    "name" : "catalog_version",
+    "type" : [ "null", "int" ],
+    "default" : null
+  }, {
+    "name" : "state_event_ms",
+    "type" : "long",
+    "doc" : "ek kolon"
+  }, {
+    "name" : "first_trigger_event_ts",
+    "type" : {
+      "type" : "long",
+      "logicalType" : "timestamp-millis"
+    }
+  }, {
+    "name" : "state_event_ts",
+    "type" : {
+      "type" : "long",
+      "logicalType" : "timestamp-millis"
+    }
+  } ]
+}

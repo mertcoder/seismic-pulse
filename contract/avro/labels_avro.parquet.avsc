@@ -1,0 +1,47 @@
+{
+  "type" : "record",
+  "name" : "labels_avro_parquet",
+  "namespace" : "edu.hpdp.seismicpulse",
+  "doc" : "Bounded Parquet ikizi",
+  "fields" : [ {
+    "name" : "run_id",
+    "type" : "string"
+  }, {
+    "name" : "model_name",
+    "type" : "string"
+  }, {
+    "name" : "entity_id",
+    "type" : "string"
+  }, {
+    "name" : "event_ms",
+    "type" : "long"
+  }, {
+    "name" : "label",
+    "type" : "double"
+  }, {
+    "name" : "label_version",
+    "type" : "int"
+  }, {
+    "name" : "label_status",
+    "type" : "string"
+  }, {
+    "name" : "decided_event_ms",
+    "type" : "long"
+  }, {
+    "name" : "source",
+    "type" : [ "null", "string" ],
+    "default" : null
+  }, {
+    "name" : "event_ts",
+    "type" : {
+      "type" : "long",
+      "logicalType" : "timestamp-millis"
+    }
+  }, {
+    "name" : "decided_event_ts",
+    "type" : {
+      "type" : "long",
+      "logicalType" : "timestamp-millis"
+    }
+  } ]
+}

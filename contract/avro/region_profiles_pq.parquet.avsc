@@ -1,0 +1,49 @@
+{
+  "type" : "record",
+  "name" : "region_profiles_pq_parquet",
+  "namespace" : "edu.hpdp.seismic",
+  "doc" : "Bounded Parquet ikizi",
+  "fields" : [ {
+    "name" : "run_id",
+    "type" : "string"
+  }, {
+    "name" : "region_cell",
+    "type" : "string"
+  }, {
+    "name" : "slot_start",
+    "type" : {
+      "type" : "long",
+      "logicalType" : "timestamp-millis"
+    }
+  }, {
+    "name" : "n_1d",
+    "type" : "int"
+  }, {
+    "name" : "n_7d",
+    "type" : "int"
+  }, {
+    "name" : "n_30d",
+    "type" : "int"
+  }, {
+    "name" : "n_m3_30d",
+    "type" : "int"
+  }, {
+    "name" : "max_mag_7d",
+    "type" : "double"
+  }, {
+    "name" : "hours_since_m3",
+    "type" : "double"
+  }, {
+    "name" : "rate_ratio_7d",
+    "type" : "double"
+  }, {
+    "name" : "fault_km",
+    "type" : "double"
+  }, {
+    "name" : "is_warmup",
+    "type" : "boolean"
+  }, {
+    "name" : "feature_version",
+    "type" : "string"
+  } ]
+}

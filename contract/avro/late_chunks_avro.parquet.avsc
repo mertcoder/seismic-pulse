@@ -1,0 +1,34 @@
+{
+  "type" : "record",
+  "name" : "late_chunks_avro_parquet",
+  "namespace" : "edu.hpdp.seismicpulse",
+  "doc" : "Bounded Parquet ikizi",
+  "fields" : [ {
+    "name" : "run_id",
+    "type" : "string"
+  }, {
+    "name" : "seed_id",
+    "type" : "string"
+  }, {
+    "name" : "start_event_ms",
+    "type" : "long"
+  }, {
+    "name" : "end_event_ms",
+    "type" : "long"
+  }, {
+    "name" : "partition",
+    "type" : "int"
+  }, {
+    "name" : "start_event_ts",
+    "type" : {
+      "type" : "long",
+      "logicalType" : "timestamp-millis"
+    }
+  }, {
+    "name" : "end_event_ts",
+    "type" : {
+      "type" : "long",
+      "logicalType" : "timestamp-millis"
+    }
+  } ]
+}

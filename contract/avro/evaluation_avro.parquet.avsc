@@ -1,0 +1,57 @@
+{
+  "type" : "record",
+  "name" : "evaluation_avro_parquet",
+  "namespace" : "edu.hpdp.seismicpulse",
+  "doc" : "Bounded Parquet ikizi",
+  "fields" : [ {
+    "name" : "run_id",
+    "type" : "string"
+  }, {
+    "name" : "model_name",
+    "type" : "string"
+  }, {
+    "name" : "model_version",
+    "type" : "string"
+  }, {
+    "name" : "entity_id",
+    "type" : "string"
+  }, {
+    "name" : "event_ms",
+    "type" : "long"
+  }, {
+    "name" : "prediction",
+    "type" : "double"
+  }, {
+    "name" : "baseline",
+    "type" : [ "null", "double" ],
+    "default" : null
+  }, {
+    "name" : "label",
+    "type" : "double"
+  }, {
+    "name" : "label_version",
+    "type" : "int"
+  }, {
+    "name" : "error",
+    "type" : "double"
+  }, {
+    "name" : "abs_err",
+    "type" : "double"
+  }, {
+    "name" : "sq_err",
+    "type" : "double"
+  }, {
+    "name" : "sq_err_baseline",
+    "type" : [ "null", "double" ],
+    "default" : null
+  }, {
+    "name" : "is_warmup",
+    "type" : "boolean"
+  }, {
+    "name" : "event_ts",
+    "type" : {
+      "type" : "long",
+      "logicalType" : "timestamp-millis"
+    }
+  } ]
+}

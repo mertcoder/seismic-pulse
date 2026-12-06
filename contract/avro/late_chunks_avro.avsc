@@ -1,0 +1,21 @@
+{
+  "type" : "record",
+  "name" : "late_chunks_avro",
+  "namespace" : "edu.hpdp.seismicpulse",
+  "fields" : [ {
+    "name" : "run_id",
+    "type" : "string"
+  }, {
+    "name" : "seed_id",
+    "type" : "string"
+  }, {
+    "name" : "start_event_ms",
+    "type" : "long"
+  }, {
+    "name" : "end_event_ms",
+    "type" : "long"
+  }, {
+    "name" : "partition",
+    "type" : "int"
+  } ]
+}
