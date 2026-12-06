@@ -1,0 +1,2 @@
+{"producer": "catalog", "replay_offset_ms": 234205859334, "align_at": "2019-07-06T03:14:00.000Z", "wall_zero_ms": 1796588699334, "speed": "1", "start": "2019-06-04T00:00:00Z", "end": "2019-07-06T03:26:00Z", "topic": "seis.catalog.rt-smoke-dev"}
+%4|1796588610.418|GETPID|rdkafka#producer-2| [thrd:main]: Failed to acquire idempotence PID from broker localhost:9092/1: Broker: Coordinator load in progress: retrying

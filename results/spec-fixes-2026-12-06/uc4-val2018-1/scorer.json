@@ -1,0 +1,37 @@
+{
+ "run_id": "uc4-val2018-1",
+ "window": [
+  "2018-01-01T00:00:00Z",
+  "2019-01-01T00:00:00Z"
+ ],
+ "scorer_version": "1.0.0",
+ "uc2": {
+  "candidates": 63,
+  "discarded_share": 0.047619047619047616,
+  "matched_rate": 0.5333333333333333,
+  "false_candidates_per_day": 0.07671232876712329,
+  "catalog_recall_m2_5_within_100km": 0.96875,
+  "group_matches_agreeing_with_official": 1.0,
+  "time_to_match_s": {
+   "median": 432.2665,
+   "p95": 91993.23609999985
+  }
+ },
+ "uc4": {
+  "v1": {
+   "predictions": 59,
+   "mae_magnitude": 0.2533214770328092,
+   "hits": 0,
+   "misses": 1,
+   "false_alarms": 0,
+   "scoring_latency_ms": {
+    "median": 151.0,
+    "p95": 317.39999999999986
+   },
+   "end_to_end_latency_ms": {
+    "median": 151.0,
+    "p95": 317.39999999999986
+   }
+  }
+ }
+}

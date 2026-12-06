@@ -142,11 +142,21 @@
 
 - **Ortam:** bulut oturumu geçici (container geri alınabilir). 14 günlük tam koşu ve deneyler kalıcı bir makinede yapılmalı. Her iş commit + push ile korunur.
 - **Docker yeniden başlarsa:** `infra/recover.sh`. Kursun compose'unda HDFS ve metastore için volume yok: HDFS içeriği ve Hive tabloları silinir, Kafka topic'leri kalır. Uzun koşuların sonuçları hemen `scripts/score.sh` / `scripts/export.sh` ile dışarı alınmalı. Bu bulut ortamında `dockerd` izlenen bir arka plan görevi olarak başlatılmalı (2 saat sınırı).
-- **Live katalog planı (Faz 6):** spec'teki gibi katalog canlı adımlı basılmalı: `seis.catalog.feed` 2018-07-04'ten
-  (`--align-at 2019-07-04 --pace-until 2019-07-18`, waveform'la aynı `--wall-zero`). Eğitim/bounded tarih için ayrı
-  `seis.catalog.history` (kursun producer'ı topic'i sabit tutuyor → `catalog_producer.TOPIC`'i değiştiren küçük bir sarmalayıcı).
-  Dev tier koşularında katalog `--speed max` basıldı; UC2 kararları event-time ajandasıyla aynı kalır, yalnız gecikme ölçümleri etkilenir.
-- **UC2 ajanda payı ve gecikme:** ajanda watermark'ın 10 s gerisinde çalışıyor (jitter > L için). `--speed 1` pencerelerinde UC4 end-to-end gecikmesinin çoğu bu pay olacak; gecikme bütçesinde ayrı kalem. Jitter'siz pencereler için bir override (`--agenda-slack-ms`, experiment_runs.args'a yazılır) değerlendirilecek.
+- **Replay set planı (S7, Faz 6):**
+  - Kanonik kaynak topic'ler bir kez, 14 günlük live koşuyla birlikte basılır ve proje boyunca silinmez:
+    `seis.catalog.feed` = kursun producer'ı `--start 2000-01-01 --end 2020-01-15 --align-at 2019-07-04 --pace-until 2019-07-18`
+    (geçmiş hızlı, 14 gün adımlı, sonrası hızlı; UC3 eğitimi de aynı topic'ten), `seis.waveform.chunks` = `--stations all`
+    14 gün; ikisi aynı `--wall-zero` ile (`--speed 60` ya da `max`). Live job kataloğu `uc3.warmup_from`'dan (2019-06-04) okur.
+  - Bugünkü `seis.catalog.feed` 2000→2020'yi `--speed max` basılmış hâliyle duruyor (Faz 4–5 koşuları); kanonik koşudan önce
+    silinip yukarıdaki gibi yeniden basılacak. `seis.waveform.chunks`'ta Dev tier günü var; o da silinecek.
+  - Kısa denemeler, `--speed 1` pencereleri ve jitter deneyi kendi topic'lerinde: `py/produce.py waveform|catalog --topic X`
+    (kursun kodu, yalnız topic adı; replay_log satırına topic eklenir, `infra/run-job.sh` offset'i topic'le bulur).
+    `scripts/latency_window.sh AD START END STATIONS` iki producer'ı aynı `--wall-zero` ile başlatır ve live job'ı koşar.
+- **UC2 ikiye bölündü (S9):** tek operatörün watermark'ı katalogun da minimumuydu; adımlı katalogda (dakikada bir
+  heartbeat) PRELIMINARY ve UC4 alarmı 60 s'ye kadar katalogu bekleyecekti. Artık association yalnız trigger'larla
+  (`Uc2Associator`), eşleştirme katalogla (`Uc2Operator`); karar mantığı aynı motor, `Uc2SplitTest` eşitliği doğrular.
+- **UC2 ajanda payı ve gecikme:** association watermark'ın 10 s gerisinde çalışıyor (jitter > L için). `--speed 1` pencerelerinde
+  UC4 end-to-end gecikmesinin büyük kısmı bu pay + watermark gecikmesi (L + 2 s); gecikme bütçesinde ayrı kalem.
 - **Komut zincirleri:** `grep ERROR` eşleşme bulamazsa 1 döner; `&&` zincirinde sonraki adımı (ör. topic silme) atlar. İlk `dev-uc4` koşusu bu yüzden iki günün verisiyle koştu ve geçersiz sayıldı.
 - **Live koşu sırası:** experiment_runs satırı job gönderilirken yazılır. `replay_offset_ms` (UC4 lead time için şart) dolsun diye producer önce başlatılır (`--wall-zero` ileri bir an), log satırı yazılınca live job gönderilir.
 - **Jitter > L:** jitter 5 s / L 1 s'de chunk'ların üçte biri geç, UC1 günde 2 trigger üretiyor (referans kuralın sonucu; deney 2'nin bulgusu).
